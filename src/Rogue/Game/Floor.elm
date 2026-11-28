@@ -159,6 +159,7 @@ enterLevel ruleset depth kills idents seed gen hero log =
     , awaitingGhostGift = False
     , awaitingEnchant = False
     , popups = []
+    , vfx = []
     , traps = traps
     , gas = Dict.empty
     , fire =

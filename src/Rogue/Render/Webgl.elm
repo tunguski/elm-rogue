@@ -47,8 +47,8 @@ canvasH =
 -- VIEW -------------------------------------------------------------------------------------------
 
 
-view : Scene -> Html msg
-view scene =
+view : (Pos -> msg) -> Scene -> Html msg
+view _ scene =
     let
         win =
             viewport scene.camera scene.level.width scene.level.height

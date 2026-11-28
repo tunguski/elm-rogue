@@ -5,6 +5,7 @@ module Rogue.Render exposing
     , Renderer
     , Theme
     , Popup
+    , Vfx
     , Visibility(..)
     , emptyHud
     , themeForDepth
@@ -83,6 +84,11 @@ type alias Hud =
     , depth : Int
     , hp : Int
     , maxHp : Int
+    , shield : Int
+    , str : Int
+    , heroClass : String
+    , abilityPct : Int
+    , onStairs : String
     , turn : Int
     , gold : Int
     , hunger : String
@@ -112,6 +118,11 @@ emptyHud =
     , depth = 1
     , hp = 0
     , maxHp = 0
+    , shield = 0
+    , str = 10
+    , heroClass = ""
+    , abilityPct = 0
+    , onStairs = ""
     , turn = 0
     , gold = 0
     , hunger = ""
@@ -179,6 +190,7 @@ type alias Scene =
     , explored : Set ( Int, Int )
     , glyphs : List Glyph
     , popups : List Popup
+    , vfx : List Vfx
     , gas : List GasCell
     , healthBars : List HealthBar
     , statusMarks : List StatusMark
@@ -209,6 +221,15 @@ type alias Popup =
     { pos : Pos
     , text : String
     , color : String
+    }
+
+
+{-| A transient visual combat effect (slash arc or ranged bolt/beam) drawn for one turn. -}
+type alias Vfx =
+    { from : Pos
+    , to : Pos
+    , color : String
+    , kind : String
     }
 
 
@@ -247,7 +268,7 @@ cell size, a palette hook…) let renderers carry their own configuration withou
 type alias Renderer msg =
     { name : String
     , cellSize : Int
-    , view : Scene -> Html msg
+    , view : (Pos -> msg) -> Scene -> Html msg
     }
 
 

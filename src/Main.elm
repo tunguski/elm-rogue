@@ -30,6 +30,7 @@ import Rogue.Render exposing (Renderer)
 import Rogue.Render.Ascii as AsciiRenderer
 import Rogue.Render.Svg as SvgRenderer
 import Rogue.Render.Webgl as WebglRenderer
+import Rogue.Sprite as Sprite
 import Set exposing (Set)
 import Storage
 import Time
@@ -89,6 +90,7 @@ type alias Run =
 
 type Msg
     = GameMsg Game.Msg
+    | TileClicked Grid.Pos
     | SelectMod String
     | SelectRenderer String
     | StartGame ClassDef
@@ -362,6 +364,18 @@ update msg model =
 
         GameMsg gm ->
             runGame gm model
+
+        TileClicked pos ->
+            if model.pendingChoice /= Nothing then
+                ( model, Cmd.none )
+
+            else
+                case model.targeting of
+                    Just _ ->
+                        runGame (Game.ThrowAt pos) { model | targeting = Nothing }
+
+                    Nothing ->
+                        runGame (Game.TapTile pos) model
 
 
 {-| Apply a game message: handle restart (back to class select) or step the engine, folding the seen
@@ -718,9 +732,10 @@ view model =
             Playing ->
                 Html.div []
                     [ Html.div [ HA.class "rg-keyhint" ]
-                        [ Html.text "move: WASD/HJKL · diag: Y U B N · wait: . · search: Z · aim: F · ability: Q · examine: X · explore: O · brew: C · inventory: I · bestiary: M · descend: > · use: 1-9 · restart: R" ]
+                        [ Html.text "Click any tile to walk/attack · WASD/Arrows/HJKL move · YUBN diag · . wait · Z search · F aim · Q ability · O explore · I items · M bestiary · > stairs" ]
                     , hintBar model
-                    , (rendererNamed model.rendererName).view (sceneFor model)
+                    , (rendererNamed model.rendererName).view TileClicked (sceneFor model)
+                    , desktopActionBar model
                     , quickslotBar model
                     , touchControls model
                     , if model.showSheet then
@@ -973,6 +988,7 @@ sheetView game =
             [ Html.div [ HA.class "rg-modal-title" ]
                 [ Html.text "Character" ]
             , sheetStat "Level" (String.fromInt hero.level)
+            , sheetStat "Strength" (String.fromInt hero.str)
             , sheetStat "HP" (String.fromInt (max 0 hero.hp) ++ " / " ++ String.fromInt hero.maxHp)
             , sheetStat "Gold" (String.fromInt hero.gold)
             , Html.div [ HA.class "rg-inv-hint" ]
@@ -1085,6 +1101,69 @@ sheetItem shopping i def =
                     [ Html.text "✕" ]
                ]
         )
+
+
+{-| A sleek clickable action toolbar beneath the dungeon map so desktop and tablet players can
+trigger every common Shattered-Pixel action with one click without memorizing hotkeys. -}
+desktopActionBar : Model -> Html Msg
+desktopActionBar model =
+    let
+        aiming =
+            model.targeting /= Nothing
+
+        hud =
+            (Scene.toScene model.game).hud
+
+        abilityReady =
+            hud.abilityPct >= 100
+
+        stairsLabel =
+            if model.game.ascending then
+                "⬆ Ascend"
+
+            else
+                "⬇ Descend"
+
+        onRightStairs =
+            (model.game.ascending && hud.onStairs == "up")
+                || (not model.game.ascending && hud.onStairs == "down")
+
+        actionBtn label key hot msg =
+            Html.button
+                [ onClick msg
+                , HA.class
+                    (if hot then
+                        "rg-btn rg-action is-hot"
+
+                     else
+                        "rg-btn rg-action"
+                    )
+                ]
+                [ Html.span [] [ Html.text label ]
+                , Html.span [ HA.class "rg-action-key" ] [ Html.text key ]
+                ]
+    in
+    Html.div [ HA.class "rg-actionbar" ]
+        [ actionBtn "🧭 Explore" "O" False (GameMsg Game.AutoExplore)
+        , actionBtn "👁 Search" "Z" False (GameMsg Game.Search)
+        , actionBtn "⏳ Wait" "." False (GameMsg Game.Wait)
+        , actionBtn
+            (if aiming then
+                "🎯 Throw"
+
+             else
+                "🎯 Aim"
+            )
+            "F"
+            aiming
+            (KeyPressed "f")
+        , actionBtn "⚡ Ability" "Q" abilityReady (GameMsg Game.Ability)
+        , actionBtn stairsLabel ">" onRightStairs (GameMsg Game.Descend)
+        , actionBtn "⚗ Brew" "C" False (GameMsg Game.Brew)
+        , actionBtn "🎒 Items" "I" model.showSheet ToggleSheet
+        , actionBtn "📖 Bestiary" "M" model.showBestiary ToggleBestiary
+        , actionBtn "↺ Restart" "R" False (GameMsg Game.Restart)
+        ]
 
 
 {-| A hotbar of the first inventory items: a tappable quick-use button per item (numbered, matching the
@@ -1408,9 +1487,22 @@ seedRow model =
 
 classCard : ClassDef -> Html Msg
 classCard class =
+    let
+        portrait =
+            case Sprite.resolve ("hero-" ++ class.id) "@" of
+                Just spr ->
+                    Html.div [ HA.class "rg-card-portrait" ]
+                        [ Sprite.toStandaloneSvg 42 class.color spr ]
+
+                Nothing ->
+                    Html.span [ HA.style "color" class.color ] [ Html.text class.glyph ]
+    in
     Html.button [ onClick (StartGame class), HA.class "rg-card" ]
-        [ Html.div [ HA.class "rg-card-name", HA.style "color" class.color ]
-            [ Html.text (class.glyph ++ "  " ++ class.name) ]
+        [ Html.div [ HA.class "rg-card-head" ]
+            [ portrait
+            , Html.div [ HA.class "rg-card-name", HA.style "color" class.color ]
+                [ Html.text class.name ]
+            ]
         , Html.div [ HA.class "rg-card-desc" ]
             [ Html.text class.description ]
         , Html.div [ HA.class "rg-card-stats" ]

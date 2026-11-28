@@ -13,6 +13,7 @@ import Char
 import Dict exposing (Dict)
 import Html exposing (Html)
 import Html.Attributes as HA
+import Html.Events exposing (onClick)
 import Rogue.Grid exposing (Pos)
 import Rogue.Level as Level exposing (Level)
 import Rogue.Render exposing (Glyph, Hud, Renderer, Scene)
@@ -28,9 +29,9 @@ renderer =
     }
 
 
-view : Scene -> Html msg
-view scene =
-    renderWith scene
+view : (Pos -> msg) -> Scene -> Html msg
+view onTileClick scene =
+    renderWith onTileClick scene
 
 
 {-| Pre-index the topmost glyph per cell so each cell is one dictionary lookup. -}
@@ -57,8 +58,8 @@ topGlyphs scene =
         scene.glyphs
 
 
-renderWith : Scene -> Html msg
-renderWith scene =
+renderWith : (Pos -> msg) -> Scene -> Html msg
+renderWith onTileClick scene =
     let
         glyphs =
             topGlyphs scene
@@ -69,7 +70,7 @@ renderWith scene =
                 win =
                     asciiWindow scene.camera scene.level.width scene.level.height
              in
-             List.map (\y -> rowView scene glyphs win y) (List.range win.y0 win.y1)
+             List.map (\y -> rowView onTileClick scene glyphs win y) (List.range win.y0 win.y1)
                 ++ [ overlayView scene.hud ]
             )
         , hudView scene.hud
@@ -99,14 +100,14 @@ asciiWindow camera width height =
     { x0 = x0, y0 = y0, x1 = x0 + vw - 1, y1 = y0 + vh - 1 }
 
 
-rowView : Scene -> Dict ( Int, Int ) Glyph -> { x0 : Int, y0 : Int, x1 : Int, y1 : Int } -> Int -> Html msg
-rowView scene glyphs win y =
+rowView : (Pos -> msg) -> Scene -> Dict ( Int, Int ) Glyph -> { x0 : Int, y0 : Int, x1 : Int, y1 : Int } -> Int -> Html msg
+rowView onTileClick scene glyphs win y =
     Html.div [ HA.class "rg-ascii-row" ]
-        (List.map (\x -> cellView scene glyphs { x = x, y = y }) (List.range win.x0 win.x1))
+        (List.map (\x -> cellView onTileClick scene glyphs { x = x, y = y }) (List.range win.x0 win.x1))
 
 
-cellView : Scene -> Dict ( Int, Int ) Glyph -> Pos -> Html msg
-cellView scene glyphs p =
+cellView : (Pos -> msg) -> Scene -> Dict ( Int, Int ) Glyph -> Pos -> Html msg
+cellView onTileClick scene glyphs p =
     let
         key =
             ( p.x, p.y )
@@ -144,6 +145,8 @@ cellView scene glyphs p =
     Html.span
         [ HA.class "rg-ascii-cell"
         , HA.style "color" litColor
+        , HA.style "cursor" "pointer"
+        , onClick (onTileClick p)
         ]
         [ Html.text ch ]
 

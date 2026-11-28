@@ -23,6 +23,113 @@ import Rogue.Game.Items exposing (..)
 import Rogue.Game.Floor exposing (..)
 
 
+{-| Tap/click a dungeon tile (Shattered Pixel Dungeon style):
+- Tap hero: descend/ascend if standing on stairs, otherwise wait a turn.
+- Tap adjacent tile: move, bump-attack, open door/chest, or talk to NPC.
+- Tap a tile 2 steps away with an enemy and a reach weapon: strike directly.
+- Tap a distant explored tile: if no enemies are visible, auto-walk smoothly up to 12 steps along the
+  shortest path, halting immediately if a monster enters view, you take damage, pick up an item, or
+  reach the destination. If an enemy is visible, take 1 careful step toward the tapped tile. -}
+tapTile : Pos -> Game -> Game
+tapTile target game =
+    let
+        hp0 =
+            game.hero.pos
+
+        dist =
+            Grid.chebyshev hp0 target
+    in
+    if target == hp0 then
+        let
+            tile =
+                Level.at hp0 game.level
+        in
+        if game.ascending && tile == StairsUp then
+            tryAscend game
+
+        else if not game.ascending && tile == StairsDown then
+            tryDescend game
+
+        else
+            endTurn game
+
+    else if dist == 1 then
+        tryMove { x = target.x - hp0.x, y = target.y - hp0.y } game
+
+    else if dist == 2 && enemyAt target game /= Nothing && weaponReach game.hero.weapon && (target.x == hp0.x || target.y == hp0.y || abs (target.x - hp0.x) == abs (target.y - hp0.y)) then
+        tryMove { x = clamp -1 1 (target.x - hp0.x), y = clamp -1 1 (target.y - hp0.y) } game
+
+    else if not (Set.member ( target.x, target.y ) game.explored) then
+        game
+
+    else
+        let
+            hasVisibleFoe g =
+                List.any (\e -> not e.ally && Set.member ( e.pos.x, e.pos.y ) g.visible) g.enemies
+
+            maxSteps =
+                if hasVisibleFoe game then
+                    1
+
+                else
+                    12
+        in
+        walkSteps maxSteps target game
+
+
+walkSteps : Int -> Pos -> Game -> Game
+walkSteps remaining target game =
+    if remaining <= 0 || game.gameOver || game.hero.pos == target then
+        game
+
+    else
+        let
+            occupied =
+                game.enemies
+                    |> List.filter (\e -> e.pos /= target)
+                    |> List.map (\e -> ( e.pos.x, e.pos.y ))
+                    |> Set.fromList
+        in
+        case Path.firstStep game.level occupied game.hero.pos target of
+            Nothing ->
+                game
+
+            Just nextPos ->
+                let
+                    dir =
+                        { x = nextPos.x - game.hero.pos.x, y = nextPos.y - game.hero.pos.y }
+
+                    hpBefore =
+                        game.hero.hp
+
+                    invBefore =
+                        List.length game.hero.inventory
+
+                    depthBefore =
+                        game.depth
+
+                    after =
+                        tryMove dir game
+
+                    spottedFoe =
+                        List.any (\e -> not e.ally && Set.member ( e.pos.x, e.pos.y ) after.visible) after.enemies
+
+                    stopped =
+                        after.gameOver
+                            || after.hero.pos == game.hero.pos
+                            || after.hero.pos == target
+                            || after.hero.hp < hpBefore
+                            || List.length after.hero.inventory /= invBefore
+                            || after.depth /= depthBefore
+                            || spottedFoe
+                in
+                if stopped then
+                    after
+
+                else
+                    walkSteps (remaining - 1) target after
+
+
 autoExplore : Game -> Game
 autoExplore game =
     if List.any (\e -> not e.ally && Set.member ( e.pos.x, e.pos.y ) game.visible) game.enemies then

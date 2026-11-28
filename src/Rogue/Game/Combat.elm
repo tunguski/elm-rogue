@@ -219,6 +219,7 @@ heroAttack enemy game =
         }
             |> addLog ("The " ++ enemy.def.name ++ " collapses — then drags itself back up!")
             |> addPopup enemy.pos (String.fromInt dmg) color
+            |> addVfx game.hero.pos enemy.pos color "slash"
 
     else if remaining <= 0 then
         { game
@@ -228,6 +229,7 @@ heroAttack enemy game =
         }
             |> addLog ("You kill the " ++ enemy.def.name ++ "." ++ surpriseNote)
             |> addPopup enemy.pos (String.fromInt dmg) color
+            |> addVfx game.hero.pos enemy.pos color "slash"
             |> gainXp enemy.def.xp
             |> dropLoot enemy
             |> maybeDropDew enemy
@@ -242,6 +244,7 @@ heroAttack enemy game =
         }
             |> addLog ("You hit the " ++ enemy.def.name ++ " (" ++ String.fromInt dmg ++ ")" ++ surpriseNote ++ ".")
             |> addPopup enemy.pos (String.fromInt dmg) color
+            |> addVfx game.hero.pos enemy.pos color "slash"
             |> applyHitEnchant enemy dmg
             |> maybeSplit enemy remaining
             |> alertNearby 5

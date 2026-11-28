@@ -360,6 +360,15 @@ type alias Popup =
     }
 
 
+{-| A transient visual combat effect (slash arc or ranged bolt/beam) drawn for one frame. -}
+type alias Vfx =
+    { from : Pos
+    , to : Pos
+    , color : String
+    , kind : String
+    }
+
+
 {-| An item for sale in a shop: stepping onto its cell buys it if the hero can afford the price. -}
 type alias ShopEntry =
     { def : ItemDef
@@ -515,6 +524,7 @@ type alias Game =
     , awaitingGhostGift : Bool
     , awaitingEnchant : Bool
     , popups : List Popup
+    , vfx : List Vfx
     , traps : List Trap
     , gas : Dict ( Int, Int ) Gas
     , fire : Dict ( Int, Int ) Int
@@ -672,6 +682,11 @@ addLog line game =
 addPopup : Pos -> String -> String -> Game -> Game
 addPopup pos text color game =
     { game | popups = { pos = pos, text = text, color = color } :: game.popups }
+
+
+addVfx : Pos -> Pos -> String -> String -> Game -> Game
+addVfx from to color kind game =
+    { game | vfx = { from = from, to = to, color = color, kind = kind } :: game.vfx }
 
 
 listFind : (a -> Bool) -> List a -> Maybe a

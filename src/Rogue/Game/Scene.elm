@@ -34,6 +34,7 @@ toScene game =
             ++ List.map enemyGlyph game.enemies
             ++ [ heroGlyph game ]
     , popups = List.map (\p -> { pos = p.pos, text = p.text, color = p.color }) game.popups
+    , vfx = List.map (\v -> { from = v.from, to = v.to, color = v.color, kind = v.kind }) game.vfx
     , gas =
         (game.gas
             |> Dict.toList
@@ -154,6 +155,29 @@ toScene game =
         , depth = game.depth
         , hp = game.hero.hp
         , maxHp = game.hero.maxHp
+        , shield =
+            game.hero.statuses
+                |> List.filter (\s -> s.kind == Shielded)
+                |> List.map .magnitude
+                |> List.sum
+        , str = game.hero.str
+        , heroClass = game.hero.heroClass
+        , abilityPct =
+            if abilityMax <= 0 then
+                0
+
+            else
+                min 100 (game.hero.abilityCharge * 100 // abilityMax)
+        , onStairs =
+            case Level.at game.hero.pos game.level of
+                StairsDown ->
+                    "down"
+
+                StairsUp ->
+                    "up"
+
+                _ ->
+                    ""
         , turn = game.turn
         , gold = game.hero.gold
         , hunger = hungerLabel game.hero.nutrition
@@ -324,24 +348,24 @@ npcGlyphs maybeNpc =
     case maybeNpc of
         Just n ->
             let
-                ( ch, color ) =
+                ( ch, color, spr ) =
                     case n.kind of
                         Ghost ->
-                            ( "&", "#a9d6ff" )
+                            ( "&", "#a9d6ff", "npc-ghost" )
 
                         Sage ->
-                            ( "&", "#d6c27a" )
+                            ( "&", "#d6c27a", "npc-sage" )
 
                         Wandmaker ->
-                            ( "&", "#9be0ff" )
+                            ( "&", "#9be0ff", "npc-wandmaker" )
 
                         Blacksmith ->
-                            ( "&", "#e0884b" )
+                            ( "&", "#e0884b", "npc-blacksmith" )
 
                         Imp ->
-                            ( "&", "#c97fe0" )
+                            ( "&", "#c97fe0", "npc-imp" )
             in
-            [ { pos = n.pos, char = ch, color = color, layer = Render.layerActor, heavy = True, sprite = "npc", tint = "" } ]
+            [ { pos = n.pos, char = ch, color = color, layer = Render.layerActor, heavy = True, sprite = spr, tint = "" } ]
 
         Nothing ->
             []
@@ -419,7 +443,12 @@ chestGlyph chest =
             "#caa24a"
     , layer = Render.layerItem
     , heavy = True
-    , sprite = "chest"
+    , sprite =
+        if chest.crystal then
+            "crystal-chest"
+
+        else
+            "chest"
     , tint =
         if chest.crystal then
             "#7fe0e0"

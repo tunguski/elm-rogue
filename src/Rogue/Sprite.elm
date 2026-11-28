@@ -2,43 +2,43 @@ module Rogue.Sprite exposing
     ( Sprite
     , resolve
     , toSvg
+    , toSvgColored
+    , toStandaloneSvg
     , tileSprite
     )
 
-{-| A tiny pixel-art layer for the SVG renderer.
+{-| Original pixel-art sprite engine for the SVG renderer and UI portraits.
 
-The dungeon used to draw every actor and item as a single text glyph (`@`, `r`, `!`). This module
-gives the same renderer an **original, Pixel-Dungeon-flavoured pixel-art look** without the engine
-knowing anything about it: a `Sprite` is a small grid of palette-indexed pixels, and `toSvg` paints
-it into one map cell as a handful of `<rect>`s (horizontally run-merged so a 12×12 sprite is a dozen
-nodes, not 144). The renderer asks `resolve` for the sprite belonging to a `Glyph` — keyed first by
-its semantic `sprite` id (the entity's id, e.g. "rat"), then by its category `char` (so every potion
-shares one `!` sprite) — and falls back to drawing the text glyph when nothing matches.
-
-All art here is hand-authored for this project; it merely evokes the genre's chunky 16-bit dungeon
-look rather than copying any real game's assets. Pixels index a single shared `palette`, so sprites
-stay compact and the whole dungeon reads as one coherent set.
+Sprites are 12×12 grids of palette-indexed characters rendered into horizontally run-merged SVG
+`<rect>`s so node counts stay tiny. The special character `'@'` resolves to a caller-supplied
+`accent` colour (e.g. a potion's per-run unidentified hue, a plant's bloom colour, or a well's
+glow), so every potion, scroll, ring, wand, plant, and well is visually distinct.
 -}
 
-import Rogue.Grid exposing (Pos)
-import Svg exposing (Svg, rect)
-import Svg.Attributes as SA
+import Html exposing (Html)
 import Html.Attributes as HA
+import Rogue.Grid exposing (Pos)
+import Svg exposing (Svg, rect, svg)
+import Svg.Attributes as SA
 
 
-{-| A pixel grid: `rows` are top-to-bottom, each character indexes `palette` (`.`/space = transparent).
-`res` is the grid's width/height in pixels (sprites are square). -}
 type alias Sprite =
     { res : Int
     , rows : List String
     }
 
 
-{-| The shared colour palette. One character per colour keeps the sprite rows terse and the whole set
-visually consistent (everything outlines with the same near-black, etc.). `.`/space are transparent. -}
-palette : Char -> String
-palette c =
+{-| The shared colour palette. `'@'` uses the dynamic `accent` colour; `.`/space are transparent. -}
+palette : String -> Char -> String
+palette accent c =
     case c of
+        '@' ->
+            if accent == "" then
+                "#d04a3a"
+
+            else
+                accent
+
         'X' -> "#0a0c11"
         'k' -> "#161a22"
         'd' -> "#3a4150"
@@ -69,8 +69,7 @@ palette c =
         _ -> ""
 
 
-{-| Pick the sprite for a glyph: its semantic id wins (rich, per-monster art), then the category
-`char` (one sprite for every potion / scroll / weapon …). `Nothing` lets the renderer draw text. -}
+{-| Pick the sprite for a glyph: exact semantic id wins, then item-family prefixes, then category char. -}
 resolve : String -> String -> Maybe Sprite
 resolve spriteId char =
     case sheet spriteId of
@@ -78,13 +77,35 @@ resolve spriteId char =
             Just s
 
         Nothing ->
-            sheet char
+            if String.startsWith "seed-" spriteId then
+                Just seedItem
+
+            else if String.startsWith "potion-" spriteId then
+                Just potion
+
+            else if String.startsWith "scroll-" spriteId then
+                Just scroll
+
+            else if String.startsWith "wand-" spriteId then
+                Just wand
+
+            else if String.startsWith "ring-" spriteId then
+                Just ring
+
+            else
+                sheet char
 
 
-{-| Render a sprite into the cell at `pos`, scaled to `cell` pixels, optionally tinted (a colour the
-whole sprite is washed toward for fog/lighting; "" = none). Rows merge into horizontal run `<rect>`s. -}
+{-| Render a sprite at grid cell `pos` with no dynamic accent colour (backwards-compatible wrapper). -}
 toSvg : Int -> Pos -> String -> Float -> Sprite -> List (Svg msg)
 toSvg cell pos tint tintAlpha sprite =
+    toSvgColored cell pos "" tint tintAlpha sprite
+
+
+{-| Render a sprite at grid cell `pos`, substituting `accent` for `'@'` pixels and applying an
+optional translucent `tint` wash. -}
+toSvgColored : Int -> Pos -> String -> String -> Float -> Sprite -> List (Svg msg)
+toSvgColored cell pos accent tint tintAlpha sprite =
     let
         pxf =
             toFloat cell / toFloat sprite.res
@@ -97,7 +118,7 @@ toSvg cell pos tint tintAlpha sprite =
 
         rowSvg : Int -> String -> List (Svg msg)
         rowSvg y row =
-            runs (String.toList row) 0 []
+            runs accent (String.toList row) 0 []
                 |> List.map
                     (\run ->
                         rect
@@ -107,12 +128,25 @@ toSvg cell pos tint tintAlpha sprite =
                             , SA.height (ff (pxf + 0.5))
                             , SA.fill run.color
                             , HA.style "shape-rendering" "crispEdges"
+                            , HA.style "pointer-events" "none"
                             ]
                             []
                     )
     in
     List.concat (List.indexedMap rowSvg sprite.rows)
         ++ tintLayer cell pos tint tintAlpha
+
+
+{-| Render a sprite as a standalone square SVG element (used for class cards and HUD hero portrait). -}
+toStandaloneSvg : Int -> String -> Sprite -> Html msg
+toStandaloneSvg size accent sprite =
+    svg
+        [ SA.width (String.fromInt size)
+        , SA.height (String.fromInt size)
+        , SA.viewBox ("0 0 " ++ String.fromInt size ++ " " ++ String.fromInt size)
+        , HA.style "display" "block"
+        ]
+        (toSvgColored size { x = 0, y = 0 } accent "" 0 sprite)
 
 
 tintLayer : Int -> Pos -> String -> Float -> List (Svg msg)
@@ -138,9 +172,8 @@ type alias Run =
     { start : Int, len : Int, color : String }
 
 
-{-| Collapse a row of palette chars into maximal same-colour horizontal runs (skipping transparent). -}
-runs : List Char -> Int -> List Run -> List Run
-runs chars idx acc =
+runs : String -> List Char -> Int -> List Run -> List Run
+runs accent chars idx acc =
     case chars of
         [] ->
             List.reverse acc
@@ -148,31 +181,31 @@ runs chars idx acc =
         c :: rest ->
             let
                 col =
-                    palette c
+                    palette accent c
             in
             if col == "" then
-                runs rest (idx + 1) acc
+                runs accent rest (idx + 1) acc
 
             else
                 let
                     same =
-                        takeWhileColor col rest
+                        takeWhileColor accent col rest
 
                     len =
                         1 + List.length same
                 in
-                runs (List.drop (List.length same) rest) (idx + len) ({ start = idx, len = len, color = col } :: acc)
+                runs accent (List.drop (List.length same) rest) (idx + len) ({ start = idx, len = len, color = col } :: acc)
 
 
-takeWhileColor : String -> List Char -> List Char
-takeWhileColor col chars =
+takeWhileColor : String -> String -> List Char -> List Char
+takeWhileColor accent col chars =
     case chars of
         [] ->
             []
 
         c :: rest ->
-            if palette c == col then
-                c :: takeWhileColor col rest
+            if palette accent c == col then
+                c :: takeWhileColor accent col rest
 
             else
                 []
@@ -187,12 +220,10 @@ ff =
 -- SHEET ------------------------------------------------------------------------------------------
 
 
-{-| Map a key (entity id or category char) to its sprite. Returns `Nothing` for keys with no art yet
-so the renderer can fall back to the text glyph. -}
 sheet : String -> Maybe Sprite
 sheet key =
     case key of
-        -- Hero — a per-class sprite, with the bare-handed adventurer as the fallback.
+        -- Hero classes
         "@" -> Just hero
         "hero" -> Just hero
         "hero-warrior" -> Just heroWarrior
@@ -201,15 +232,15 @@ sheet key =
         "hero-huntress" -> Just heroHuntress
         "hero-duelist" -> Just heroDuelist
 
-        -- Monsters.
+        -- Monsters
         "rat" -> Just rat
         "marsupial-rat" -> Just rat
         "snake" -> Just snake
         "gnoll-scout" -> Just gnoll
-        "gnoll-archer" -> Just gnoll
+        "gnoll-archer" -> Just gnollArcher
         "gnoll-brute" -> Just gnollBrute
         "gnoll-shaman" -> Just shaman
-        "gnoll-warlord" -> Just gnollBrute
+        "gnoll-warlord" -> Just gnollWarlord
         "crab" -> Just crab
         "skeleton" -> Just skeleton
         "swarm" -> Just swarm
@@ -219,6 +250,10 @@ sheet key =
         "cave-bat" -> Just bat
         "piranha" -> Just piranha
         "stone-golem" -> Just golem
+        "spore-fungus" -> Just sporeFungus
+        "ghoul" -> Just ghoul
+        "fire-elemental" -> Just fireElemental
+        "warlock" -> Just warlock
         "necromancer" -> Just necromancer
         "dwarf-monk" -> Just monk
         "demon" -> Just demon
@@ -230,17 +265,52 @@ sheet key =
         "dwarf-king" -> Just dwarfKing
         "yog-dzewa" -> Just yogDzewa
 
-        -- Dungeon objects.
+        -- Friendly NPCs
+        "npc" -> Just npcSage
+        "npc-ghost" -> Just ghost
+        "npc-sage" -> Just npcSage
+        "npc-wandmaker" -> Just npcWandmaker
+        "npc-blacksmith" -> Just npcBlacksmith
+        "npc-imp" -> Just npcImp
+
+        -- Dungeon objects
         "chest" -> Just chest
+        "crystal-chest" -> Just crystalChest
         "statue" -> Just statue
         "well" -> Just well
         "plant" -> Just plant
         "altar" -> Just altar
         "amulet" -> Just amulet
         "key" -> Just keyItem
+        "iron-key" -> Just keyItem
+        "crystal-key" -> Just keyItem
         "trap" -> Just trap
 
-        -- Item categories (keyed by glyph char).
+        -- Specific items
+        "dew" -> Just dewdrop
+        "bomb" -> Just bomb
+        "ankh" -> Just ankh
+        "torch" -> Just torch
+        "spear" -> Just spear
+        "glaive" -> Just spear
+        "grim-glaive" -> Just spear
+        "warhammer" -> Just hammer
+        "mace" -> Just hammer
+        "blazing-mace" -> Just hammer
+        "dagger" -> Just dagger
+        "vampiric-dagger" -> Just dagger
+        "rapier" -> Just weapon
+        "darts" -> Just darts
+        "poison-darts" -> Just darts
+        "fire-darts" -> Just darts
+        "javelin" -> Just spear
+        "shuriken" -> Just darts
+        "boomerang" -> Just boomerang
+        "honeypot" -> Just honeypot
+        "mystery-meat" -> Just meat
+        "cloak-of-shadows" -> Just cloak
+
+        -- Item categories (keyed by glyph char)
         "!" -> Just potion
         "?" -> Just scroll
         "/" -> Just weapon
@@ -251,26 +321,17 @@ sheet key =
         "$" -> Just gold
         "*" -> Just gem
 
-        -- Specific consumables/objects (keyed by item id, which beats the category char).
-        "bomb" -> Just bomb
-        "ankh" -> Just ankh
-        "torch" -> Just torch
-
         _ ->
             Nothing
 
 
-{-| A pixel-art floor/wall/etc. tile, tinted to the region's two theme colours (`lit`,`dim`). Tiles
-are separate from `sheet` because they take runtime colours rather than the fixed palette. Returns a
-12×12 sprite using two passed colours plus a darker mortar line, or `Nothing` for a flat fill. -}
 tileSprite : String -> Maybe Sprite
 tileSprite _ =
     Nothing
 
 
 
--- ART --------------------------------------------------------------------------------------------
--- 12×12 grids. '.' transparent. See `palette` for the colour letters.
+-- HEROES -----------------------------------------------------------------------------------------
 
 
 hero : Sprite
@@ -357,7 +418,7 @@ heroHuntress =
         , "..XEEEEXn..."
         , ".XEEEEEEn..."
         , ".XEgEEgEn..."
-        , ".XEEEEEX..."
+        , ".XEEEEEX...."
         , "..Xt..tX...."
         , "..XX..XX...."
         ]
@@ -379,6 +440,10 @@ heroDuelist =
         , "..Xe..eX...."
         , "..XX..XX...."
         ]
+
+
+
+-- MONSTERS ---------------------------------------------------------------------------------------
 
 
 rat : Sprite
@@ -435,6 +500,24 @@ gnoll =
         ]
 
 
+gnollArcher : Sprite
+gnollArcher =
+    Sprite 12
+        [ "...X...X..n."
+        , "..XnX.XnXXn."
+        , "..XnnnnnnXn."
+        , "..XnyXXynXn."
+        , "..XnnnnnnXn."
+        , "..XttttttXn."
+        , ".XttnttntXn."
+        , "..XttttttXn."
+        , "..XttXXttX.."
+        , "..Xt....tX.."
+        , "..XX....XX.."
+        , "............"
+        ]
+
+
 gnollBrute : Sprite
 gnollBrute =
     Sprite 12
@@ -450,6 +533,24 @@ gnollBrute =
         , ".XEEEEEEEEX."
         , ".Xtt.XX.ttX."
         , ".XX......XX."
+        ]
+
+
+gnollWarlord : Sprite
+gnollWarlord =
+    Sprite 12
+        [ "..XGG..GGX.."
+        , ".XnGGXXGGnX."
+        , ".XnnrXXrnnX."
+        , ".XnnnnnnnnX."
+        , "XRRRwwwwRRRX"
+        , "XRRRRRRRRRRX"
+        , "XRRGGGGGGrrX"
+        , ".XRRiiiiRRX."
+        , ".XiiiiiiiiX."
+        , ".Xtt.XX.ttX."
+        , ".XX......XX."
+        , "............"
         ]
 
 
@@ -624,12 +725,84 @@ golem =
         , "..XdaccaadX."
         , "..XddddddX.."
         , ".XddddddddX."
-        , "XdaddddddaX"
+        , "XdaddddddaX."
         , "XddddddddddX"
         , ".XddddddddX."
         , ".Xdd.XX.ddX."
         , ".XddX..XddX."
         , ".XXX....XXX."
+        ]
+
+
+sporeFungus : Sprite
+sporeFungus =
+    Sprite 12
+        [ "............"
+        , "...XXXXXX..."
+        , "..XppmmppX.."
+        , ".XpmwppwmpX."
+        , "XppppmmppppX"
+        , "XppmmppmmppX"
+        , ".XXXXXXXXXX."
+        , "...XeeeeX..."
+        , "...XeXXeX..."
+        , "..XeeeeeeX.."
+        , "..XeeeeeeX.."
+        , "...XXXXXX..."
+        ]
+
+
+ghoul : Sprite
+ghoul =
+    Sprite 12
+        [ "............"
+        , "...XXXXX...."
+        , "..XEEgEEX..."
+        , "..XErErEX..."
+        , "..XEglgEX..."
+        , "...XEEEX...."
+        , ".XXEgggEXX.."
+        , "XgXEEgEEXgX."
+        , ".X.XEEEX.X.."
+        , "...XE.EX...."
+        , "..XEE.EEX..."
+        , "..XX...XX..."
+        ]
+
+
+fireElemental : Sprite
+fireElemental =
+    Sprite 12
+        [ ".....yy....."
+        , "....oyyo...."
+        , "...ooyyoo..."
+        , "..rrooyorr.."
+        , "..rrywwyrr.."
+        , ".rrooyyoorr."
+        , ".rrooyyoorr."
+        , "..rrooyorr.."
+        , "..RrrrorrR.."
+        , "...RrrrrR..."
+        , "....RrrR...."
+        , ".....RR....."
+        ]
+
+
+warlock : Sprite
+warlock =
+    Sprite 12
+        [ "....XXXX...."
+        , "...XvvvvX..."
+        , "..XvkkkkvX.."
+        , "..XkckkckX.."
+        , "..XkkkkkkX.p"
+        , "..XvvvvvvXp."
+        , ".XvvvppvvXp."
+        , ".XvvvvvvvXn."
+        , ".XvvvvvvvXn."
+        , "..Xvv..vvX.."
+        , "..XX....XX.."
+        , "............"
         ]
 
 
@@ -715,7 +888,7 @@ sheep =
         , ".wwXwwXww..."
         , ".kkwwwwkk..."
         , ".kfwwwwfk..."
-        , ".. wwwww f.."
+        , "..wwwwwwf..."
         , "..wwwwww...."
         , "..k.ww.k...."
         , "..k.ww.k...."
@@ -737,6 +910,82 @@ ghost =
         , "..XlllllllX."
         , "..XlXllXllX."
         , "..Xl.Xl.XlX."
+        , "............"
+        ]
+
+
+
+-- FRIENDLY NPCS ----------------------------------------------------------------------------------
+
+
+npcSage : Sprite
+npcSage =
+    Sprite 12
+        [ "...XXXXX...."
+        , "..XeeeeeX..."
+        , "..Xefffee..."
+        , "..XfwwffX..."
+        , "..Xllllll..."
+        , "..XbbbbbbX.."
+        , ".XbbGbbGbbX."
+        , ".XbbbbbbbbX."
+        , ".XbbbbbbbbX."
+        , "..Xbb..bbX.."
+        , "..XX....XX.."
+        , "............"
+        ]
+
+
+npcWandmaker : Sprite
+npcWandmaker =
+    Sprite 12
+        [ "....XXX....."
+        , "...XbbbX..c."
+        , "..XbbbbbXcwc"
+        , "..XfwwfXXc.."
+        , "..XlllllXn.."
+        , "..XBBBBBXXn."
+        , ".XBBcBBcBXn."
+        , ".XBBBBBBBX.."
+        , ".XBBBBBBBX.."
+        , "..XBB..BBX.."
+        , "..XX....XX.."
+        , "............"
+        ]
+
+
+npcBlacksmith : Sprite
+npcBlacksmith =
+    Sprite 12
+        [ "...XXXXX...."
+        , "..XhhhhhX..."
+        , "..XhfffhX..."
+        , "..XfwwffX..."
+        , "..XhhhhhX.XX"
+        , "..XnnnnnXXdd"
+        , ".XnnNNnnXndd"
+        , ".XnnnnnnXn.."
+        , ".XnnnnnnX..."
+        , "..Xd...dX..."
+        , "..XX...XX..."
+        , "............"
+        ]
+
+
+npcImp : Sprite
+npcImp =
+    Sprite 12
+        [ "..X.....X..."
+        , "..Xp...pX..."
+        , "..XpppppX..."
+        , "..XpyXypX..."
+        , "..XpppppX..."
+        , "...XpppX...."
+        , "..XppGppX..."
+        , ".XppGGGppX.."
+        , "..XpppppX..."
+        , "..Xp...pX..."
+        , "..XX...XX..."
         , "............"
         ]
 
@@ -821,6 +1070,24 @@ chest =
         ]
 
 
+crystalChest : Sprite
+crystalChest =
+    Sprite 12
+        [ "............"
+        , "..XXXXXXXX.."
+        , ".XccccccccX."
+        , ".XcwccccbcX."
+        , ".XccccccccX."
+        , ".XXXXXXXXXX."
+        , ".XcccGGcccX."
+        , ".XccGwwGccX."
+        , ".XccGccGccX."
+        , ".XcccGGcccX."
+        , ".XcbccccbcX."
+        , "..XXXXXXXX.."
+        ]
+
+
 statue : Sprite
 statue =
     Sprite 12
@@ -843,16 +1110,16 @@ well : Sprite
 well =
     Sprite 12
         [ "............"
-        , "....XbbX...."
-        , "...XbwbbX..."
-        , "..XnnnnnnX.."
-        , "..XnbbbbnX.."
-        , "..XnbwbbnX.."
-        , "..XnbbbbnX.."
-        , "..XnnnnnnX.."
-        , "...XnnnnX..."
-        , "...XnnnnX..."
-        , "..XnnnnnnX.."
+        , "....X@@X...."
+        , "...X@w@@X..."
+        , "..XaaaaaaX.."
+        , "..Xa@@@@aX.."
+        , "..Xa@w@@aX.."
+        , "..Xa@@@@aX.."
+        , "..XddddddX.."
+        , "...XddddX..."
+        , "...XddddX..."
+        , "..XddddddX.."
         , "..XXXXXXXX.."
         ]
 
@@ -861,17 +1128,17 @@ plant : Sprite
 plant =
     Sprite 12
         [ "............"
-        , ".....g......"
-        , "....ggg....."
-        , "...gg.gg...."
-        , "..g.gEg.g..."
+        , "....@@@@...."
+        , "...@@ww@@..."
+        , "...@@@@@@..."
+        , "..g.@@@@.g.."
+        , "...ggEggg..."
+        , "....gEgg...."
         , "....gEg....."
-        , "....gEg....."
-        , "....XnX....."
-        , "...XnnnX...."
-        , "...XeeeX...."
-        , "...XeeeX...."
-        , "....XXX....."
+        , "...XEEEEX..."
+        , "...XEEEE...."
+        , "....XXXX...."
+        , "............"
         ]
 
 
@@ -880,7 +1147,7 @@ altar =
     Sprite 12
         [ "............"
         , "....XwwX...."
-        , "...XbwwbX..."
+        , "...XcwwcX..."
         , "..XaaaaaaX.."
         , "..XaaaaaaX.."
         , ".XddddddddX."
@@ -948,7 +1215,7 @@ keyItem =
 
 
 
--- ITEMS ------------------------------------------------------------------------------------------
+-- ITEMS (recolorable '@' accents for distinct potions, scrolls, rings, wands, seeds!) ----------
 
 
 potion : Sprite
@@ -956,15 +1223,15 @@ potion =
     Sprite 12
         [ "............"
         , ".....XX....."
-        , ".....Xw....."
+        , "....XnnX...."
         , ".....XX....."
-        , "....XrrX...."
-        , "...XrrrrX..."
-        , "..XrwrrrrX.."
-        , "..XrrrrrrX.."
-        , "..XrwrrrrX.."
-        , "..XrrrrrrX.."
-        , "...XrrrrX..."
+        , "....X@@X...."
+        , "...X@@@@X..."
+        , "..X@w@@@@X.."
+        , "..X@@@@@@X.."
+        , "..X@w@@@@X.."
+        , "..X@@@@@@X.."
+        , "...X@@@@X..."
         , "....XXXX...."
         ]
 
@@ -975,15 +1242,15 @@ scroll =
         [ "............"
         , "..XXXXXXXX.."
         , ".XeeeeeeeeX."
-        , ".XeXeeXeeeX."
+        , ".Xe@ee@eeeX."
         , ".XeeeeeeeeX."
-        , ".XeeXeeeXeX."
+        , ".Xee@eee@eX."
         , ".XeeeeeeeeX."
-        , ".XeXeeeeeeX."
-        , ".XeeeeeeeeX."
+        , ".Xeee@@eeeX."
+        , ".Xeee@@eeeX."
         , ".XeeeeeeeeX."
         , "..XXXXXXXX.."
-        , "....p..p...."
+        , "....@..@...."
         ]
 
 
@@ -1005,6 +1272,96 @@ weapon =
         ]
 
 
+dagger : Sprite
+dagger =
+    Sprite 12
+        [ "............"
+        , "............"
+        , "........X..."
+        , ".......XsX.."
+        , "......XssX.."
+        , ".....XssX..."
+        , "....XssX...."
+        , "...XGsX....."
+        , "..XGnX......"
+        , "..XnX......."
+        , "..XX........"
+        , "............"
+        ]
+
+
+spear : Sprite
+spear =
+    Sprite 12
+        [ ".........XX."
+        , "........XssX"
+        , ".......XsssX"
+        , ".......XssX."
+        , "......XnXX.."
+        , ".....XnX...."
+        , "....XnX....."
+        , "...XnX......"
+        , "..XnX......."
+        , ".XnX........"
+        , "XnX........."
+        , "XX.........."
+        ]
+
+
+hammer : Sprite
+hammer =
+    Sprite 12
+        [ ".....XXXX..."
+        , "....XssssX.."
+        , "....XsssssX."
+        , "....XddddsX."
+        , ".....XXddX.."
+        , ".....XnXX..."
+        , "....XnX....."
+        , "...XnX......"
+        , "..XnX......."
+        , ".XnX........"
+        , ".XX........."
+        , "............"
+        ]
+
+
+darts : Sprite
+darts =
+    Sprite 12
+        [ "............"
+        , ".........X.."
+        , "........XsX."
+        , ".......XsX.."
+        , "......XnX..."
+        , ".....XnX...."
+        , "....XnX....."
+        , "...X@X......"
+        , "..X@@X......"
+        , "..XX........"
+        , "............"
+        , "............"
+        ]
+
+
+boomerang : Sprite
+boomerang =
+    Sprite 12
+        [ "............"
+        , "..XXXXX....."
+        , ".XnnnnnXX..."
+        , ".XnnGGnnnX.."
+        , "..XXXXXnnX.."
+        , "......XnnX.."
+        , "......XnnX.."
+        , ".....XnnX..."
+        , "....XnnX...."
+        , "....XXX....."
+        , "............"
+        , "............"
+        ]
+
+
 armour : Sprite
 armour =
     Sprite 12
@@ -1023,12 +1380,30 @@ armour =
         ]
 
 
+cloak : Sprite
+cloak =
+    Sprite 12
+        [ "....XXXX...."
+        , "...XvvvvX..."
+        , "..XvkkkkvX.."
+        , "..XvvvvvvX.."
+        , ".XvvvvvvvvX."
+        , ".XvvkkkkvvX."
+        , ".XvvvvvvvvX."
+        , ".XvvvvvvvvX."
+        , "XvvvvvvvvvvX"
+        , "XvvvXvvXvvvX"
+        , ".XXX.XX.XXX."
+        , "............"
+        ]
+
+
 ring : Sprite
 ring =
     Sprite 12
         [ "............"
-        , ".....cc....."
-        , "....cXXc...."
+        , ".....@@....."
+        , "....@XX@...."
         , "...XGGGGX..."
         , "..XGGXXGGX.."
         , "..XGX..XGX.."
@@ -1044,10 +1419,10 @@ ring =
 wand : Sprite
 wand =
     Sprite 12
-        [ "..........c."
-        , ".........cwc"
-        , "........cwXc"
-        , ".......XwXc."
+        [ "..........@."
+        , ".........@w@"
+        , "........@wX@"
+        , ".......XwX@."
         , "......XnX..."
         , ".....XnX...."
         , "....XnX....."
@@ -1056,6 +1431,60 @@ wand =
         , ".XnX........"
         , "XGX........."
         , "GX.........."
+        ]
+
+
+seedItem : Sprite
+seedItem =
+    Sprite 12
+        [ "............"
+        , "............"
+        , ".....XX....."
+        , "....X@@X...."
+        , "...X@w@@X..."
+        , "...X@@@@X..."
+        , "...X@@@@X..."
+        , "....X@@X...."
+        , ".....XX....."
+        , "............"
+        , "............"
+        , "............"
+        ]
+
+
+dewdrop : Sprite
+dewdrop =
+    Sprite 12
+        [ "............"
+        , ".....X......"
+        , "....XcX....."
+        , "....XcX....."
+        , "...Xcwcc...."
+        , "...XcwcX...."
+        , "..XcccccX..."
+        , "..XcccccX..."
+        , "...XcccX...."
+        , "....XXX....."
+        , "............"
+        , "............"
+        ]
+
+
+honeypot : Sprite
+honeypot =
+    Sprite 12
+        [ "............"
+        , "...XXXXXX..."
+        , "..XyyyyyyX.."
+        , "...XooooX..."
+        , "..XooooooX.."
+        , "..XoGyyGoX.."
+        , "..XooooooX.."
+        , "..XooooooX.."
+        , "...XooooX..."
+        , "....XXXX...."
+        , "............"
+        , "............"
         ]
 
 
@@ -1077,18 +1506,36 @@ food =
         ]
 
 
+meat : Sprite
+meat =
+    Sprite 12
+        [ "............"
+        , "............"
+        , "...XXXXX...."
+        , "..XrrrrrXX.."
+        , ".XrrwrrrrrX."
+        , ".XrrrrrrrrX."
+        , "..Xrrrrrrll."
+        , "...XXXXX.ll."
+        , "............"
+        , "............"
+        , "............"
+        , "............"
+        ]
+
+
 gem : Sprite
 gem =
     Sprite 12
         [ "............"
         , ".....XX....."
-        , "....XppX...."
-        , "...XppppX..."
-        , "..XpwppppX.."
-        , "..XppppppX.."
-        , "..XppppppX.."
-        , "...XppppX..."
-        , "....XppX...."
+        , "....X@@X...."
+        , "...X@@@@X..."
+        , "..X@w@@@@X.."
+        , "..X@@@@@@X.."
+        , "..X@@@@@@X.."
+        , "...X@@@@X..."
+        , "....X@@X...."
         , ".....XX....."
         , "............"
         , "............"

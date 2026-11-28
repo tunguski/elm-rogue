@@ -341,6 +341,20 @@ interactionTests =
                                 Game.update (Game.Move Grid.dirE) staged
                         in
                         Expect.equal (List.length arena.hero.inventory + 1) (List.length next.hero.inventory)
+        , test "tapping an explored distant tile walks smoothly toward it" <|
+            \_ ->
+                let
+                    a =
+                        { arena | explored = Set.fromList [ ( 1, 1 ), ( 2, 1 ), ( 3, 1 ) ] }
+
+                    after =
+                        Game.update (Game.TapTile { x = 3, y = 1 }) a
+                in
+                Expect.all
+                    [ \g -> Expect.equal { x = 3, y = 1 } g.hero.pos
+                    , \g -> Expect.equal 1 g.turn
+                    ]
+                    after
         , test "descending on the down-stairs goes one floor deeper" <|
             \_ ->
                 let

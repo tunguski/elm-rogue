@@ -66,6 +66,7 @@ import Rogue.Game.Scene exposing (toScene)
 
 type Msg
     = Move Dir
+    | TapTile Pos
     | Descend
     | Wait
     | Use Int
@@ -344,10 +345,10 @@ the carried-over hero, kill count and log. Shared by `newGame` and descending. -
 update : Msg -> Game -> Game
 update rawMsg rawGame =
     let
-        -- Each new action starts with a clean set of floating numbers.
+        -- Each new action starts with a clean set of floating numbers and combat VFX.
         game =
             if isActionMsg rawMsg then
-                { rawGame | popups = [] }
+                { rawGame | popups = [], vfx = [] }
 
             else
                 rawGame
@@ -371,6 +372,9 @@ update rawMsg rawGame =
             Move dir ->
                 tryMove dir game
 
+            TapTile pos ->
+                tapTile pos game
+
             Descend ->
                 if game.ascending then
                     tryAscend game
@@ -392,6 +396,7 @@ update rawMsg rawGame =
 
             ThrowAt pos ->
                 tryThrowAt pos game
+                    |> addVfx game.hero.pos pos "#7fe0ff" "beam"
 
             Brew ->
                 tryBrew game
