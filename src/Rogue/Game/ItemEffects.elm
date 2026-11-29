@@ -5,6 +5,8 @@ identification of used items and the discovery-journal projection. Below Items i
 
 import Dict exposing (Dict)
 import Enum
+import Field
+import Prism
 import Rogue.Content as Content exposing (EnemyDef, ItemDef, ItemEffect(..), Ruleset)
 import Rogue.Fov as Fov
 import Rogue.Grid as Grid exposing (Dir, Pos)
@@ -541,63 +543,67 @@ upgradeGear game =
                     addLog "You read the scroll, but have nothing equipped to upgrade." game
 
 
+equipmentPrism : Prism.Prism Content.ItemKind ( Content.EquipSlot, Content.EquipBonus )
+equipmentPrism =
+    { preview =
+        \k ->
+            case k of
+                Content.Equipment slot bonus ->
+                    Just ( slot, bonus )
+
+                _ ->
+                    Nothing
+    , review = \( slot, bonus ) -> Content.Equipment slot bonus
+    }
+
+
+wandPrism : Prism.Prism Content.ItemKind Content.WandSpec
+wandPrism =
+    { preview =
+        \k ->
+            case k of
+                Content.Wand spec ->
+                    Just spec
+
+                _ ->
+                    Nothing
+    , review = Content.Wand
+    }
+
+
+modifyEquipBonus : (Content.EquipBonus -> Content.EquipBonus) -> ItemDef -> ItemDef
+modifyEquipBonus fn =
+    Field.modify #kind (Prism.modify equipmentPrism (Tuple.mapSecond fn))
+
+
 {-| Set the glyph-enchantment on an equipment item (scroll of enchantment / reforging). -}
 setEnchant : String -> ItemDef -> ItemDef
-setEnchant ench item =
-    case item.kind of
-        Content.Equipment slot bonus ->
-            { item | kind = Content.Equipment slot { bonus | enchant = ench } }
-
-        _ ->
-            item
+setEnchant ench =
+    modifyEquipBonus (#enchant.set ench)
 
 
 {-| Return a copy of an equipment item with its enchantment level raised by one (also lifts a curse). -}
 enchant : ItemDef -> ItemDef
-enchant item =
-    case item.kind of
-        Content.Equipment slot bonus ->
-            { item | kind = Content.Equipment slot { bonus | plus = bonus.plus + 1, cursed = False } }
-
-        _ ->
-            item
+enchant =
+    modifyEquipBonus (\b -> { b | plus = b.plus + 1, cursed = False })
 
 
 {-| Refill a wand in the pack to its maximum charges (others untouched). -}
 fullyCharge : ItemDef -> ItemDef
-fullyCharge item =
-    case item.kind of
-        Content.Wand spec ->
-            { item | kind = Content.Wand { spec | charges = spec.maxCharges } }
-
-        _ ->
-            item
+fullyCharge =
+    Field.modify #kind (Prism.modify wandPrism (\spec -> { spec | charges = spec.maxCharges }))
 
 
 {-| Clear the curse on a piece of equipment. -}
 uncurse : ItemDef -> ItemDef
-uncurse item =
-    case item.kind of
-        Content.Equipment slot bonus ->
-            { item | kind = Content.Equipment slot { bonus | cursed = False } }
-
-        _ ->
-            item
+uncurse =
+    modifyEquipBonus (#cursed.set False)
 
 
 {-| Strip the curse flag from a piece of gear (used by altars / remove-curse). -}
 uncurseItem : ItemDef -> ItemDef
-uncurseItem item =
-    case item.kind of
-        Content.Equipment slot bonus ->
-            if bonus.cursed then
-                { item | kind = Content.Equipment slot { bonus | cursed = False } }
-
-            else
-                item
-
-        _ ->
-            item
+uncurseItem =
+    uncurse
 
 
 -- IDENTIFICATION ---------------------------------------------------------------------------------

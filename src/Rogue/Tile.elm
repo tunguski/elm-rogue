@@ -15,6 +15,9 @@ view and movement can pattern-match on it exhaustively.
 -}
 
 
+import Enum
+
+
 type Tile
     = Wall
     | Floor
@@ -31,88 +34,74 @@ type Tile
     | Empty
 
 
+type alias TileSpec =
+    { passable : Bool
+    , blocksSight : Bool
+    , glyph : String
+    , name : String
+    }
+
+
+tileEnum : Enum.Enum Tile
+tileEnum =
+    derive Enum.Enum Tile
+
+
+tileTable : Enum.Table Tile TileSpec
+tileTable =
+    Enum.table tileEnum
+        (\tile ->
+            case tile of
+                Wall ->
+                    { passable = False, blocksSight = True, glyph = "#", name = "wall" }
+
+                Floor ->
+                    { passable = True, blocksSight = False, glyph = ".", name = "floor" }
+
+                Door ->
+                    -- Doors are treated as sight-blocking until stepped through; keeps rooms private.
+                    { passable = True, blocksSight = True, glyph = "+", name = "door" }
+
+                OpenDoor ->
+                    { passable = True, blocksSight = False, glyph = "'", name = "open door" }
+
+                LockedDoor ->
+                    { passable = False, blocksSight = True, glyph = "+", name = "locked door" }
+
+                SecretDoor ->
+                    { passable = False, blocksSight = True, glyph = "#", name = "secret door" }
+
+                StairsDown ->
+                    { passable = True, blocksSight = False, glyph = ">", name = "stairs down" }
+
+                StairsUp ->
+                    { passable = True, blocksSight = False, glyph = "<", name = "stairs up" }
+
+                Chasm ->
+                    { passable = False, blocksSight = False, glyph = " ", name = "chasm" }
+
+                Water ->
+                    { passable = True, blocksSight = False, glyph = "~", name = "water" }
+
+                Grass ->
+                    -- Tall grass gives cover: it blocks line of sight until trampled to floor.
+                    { passable = True, blocksSight = True, glyph = "\"", name = "tall grass" }
+
+                Empty ->
+                    { passable = False, blocksSight = True, glyph = " ", name = "void" }
+        )
+
+
 {-| Can a walking creature enter this cell? -}
 isPassable : Tile -> Bool
 isPassable tile =
-    case tile of
-        Floor ->
-            True
-
-        Door ->
-            True
-
-        OpenDoor ->
-            True
-
-        StairsDown ->
-            True
-
-        StairsUp ->
-            True
-
-        Water ->
-            True
-
-        Grass ->
-            True
-
-        Wall ->
-            False
-
-        LockedDoor ->
-            False
-
-        SecretDoor ->
-            False
-
-        Chasm ->
-            False
-
-        Empty ->
-            False
+    (Enum.get tileTable tile).passable
 
 
 {-| Does this cell stop line of sight? (Closed doors and walls do; open floor does not.) -}
 blocksSight : Tile -> Bool
 blocksSight tile =
-    case tile of
-        Wall ->
-            True
-
-        Empty ->
-            True
-
-        Door ->
-            -- Doors are treated as sight-blocking until stepped through; keeps rooms private.
-            True
-
-        LockedDoor ->
-            True
-
-        SecretDoor ->
-            True
-
-        OpenDoor ->
-            False
-
-        Floor ->
-            False
-
-        StairsDown ->
-            False
-
-        StairsUp ->
-            False
-
-        Chasm ->
-            False
-
-        Water ->
-            False
-
-        Grass ->
-            -- Tall grass gives cover: it blocks line of sight until trampled to floor.
-            True
+    (Enum.get tileTable tile).blocksSight
 
 
 isStairs : Tile -> Bool
@@ -124,79 +113,9 @@ isStairs tile =
 draws shapes instead). -}
 glyph : Tile -> String
 glyph tile =
-    case tile of
-        Wall ->
-            "#"
-
-        Floor ->
-            "."
-
-        Door ->
-            "+"
-
-        OpenDoor ->
-            "'"
-
-        LockedDoor ->
-            "+"
-
-        SecretDoor ->
-            "#"
-
-        StairsDown ->
-            ">"
-
-        StairsUp ->
-            "<"
-
-        Chasm ->
-            " "
-
-        Water ->
-            "~"
-
-        Grass ->
-            "\""
-
-        Empty ->
-            " "
+    (Enum.get tileTable tile).glyph
 
 
 name : Tile -> String
 name tile =
-    case tile of
-        Wall ->
-            "wall"
-
-        Floor ->
-            "floor"
-
-        Door ->
-            "door"
-
-        OpenDoor ->
-            "open door"
-
-        LockedDoor ->
-            "locked door"
-
-        SecretDoor ->
-            "secret door"
-
-        StairsDown ->
-            "stairs down"
-
-        StairsUp ->
-            "stairs up"
-
-        Chasm ->
-            "chasm"
-
-        Water ->
-            "water"
-
-        Grass ->
-            "tall grass"
-
-        Empty ->
-            "void"
+    (Enum.get tileTable tile).name
