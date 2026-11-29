@@ -4,6 +4,7 @@ module Rogue.Game.Floor exposing (..)
 per-feature builders, and the bump-interactions for wells/plants/shops. -}
 
 import Dict exposing (Dict)
+import Enum
 import Rogue.Content as Content exposing (EnemyDef, ItemDef, ItemEffect(..), Ruleset)
 import Rogue.Dungeon as Dungeon exposing (Generated, Room)
 import Rogue.Fov as Fov
@@ -435,25 +436,8 @@ buildNpc ruleset depth spots seed =
         ( present, seed1 ) =
             Rng.chance 33 seed
 
-        ( pick, seed2 ) =
-            Rng.int 5 seed1
-
-        kind =
-            case pick of
-                0 ->
-                    Sage
-
-                1 ->
-                    Wandmaker
-
-                2 ->
-                    Blacksmith
-
-                3 ->
-                    Imp
-
-                _ ->
-                    Ghost
+        ( kind, seed2 ) =
+            Rng.pick Ghost (Enum.all npcKindEnum) seed1
 
         -- Wandmakers/imps reward a wand; others, any gift.
         pool =
@@ -485,28 +469,8 @@ buildPlants spots seed =
     List.foldl
         (\p ( acc, s ) ->
             let
-                ( roll, s2 ) =
-                    Rng.int 6 s
-
-                kind =
-                    case roll of
-                        0 ->
-                            Firebloom
-
-                        1 ->
-                            Sungrass
-
-                        2 ->
-                            Sorrowmoss
-
-                        3 ->
-                            Stormvine
-
-                        4 ->
-                            Dreamfoil
-
-                        _ ->
-                            Earthroot
+                ( kind, s2 ) =
+                    Rng.pick Firebloom (Enum.all plantKindEnum) s
             in
             ( Dict.insert ( p.x, p.y ) kind acc, s2 )
         )
@@ -559,19 +523,8 @@ buildWell spots seed =
         ( present, seed1 ) =
             Rng.chance 35 seed
 
-        ( pick, seed2 ) =
-            Rng.int 3 seed1
-
-        kind =
-            case pick of
-                0 ->
-                    AwarenessWell
-
-                1 ->
-                    TransmuteWell
-
-                _ ->
-                    HealthWell
+        ( kind, seed2 ) =
+            Rng.pick HealthWell (Enum.all wellKindEnum) seed1
     in
     case ( present, spots ) of
         ( True, p :: _ ) ->

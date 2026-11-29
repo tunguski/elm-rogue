@@ -13,6 +13,7 @@ use/equip an item, `R` restart.
 
 import Browser
 import Browser.Events
+import Field exposing (Field)
 import Html exposing (Html)
 import Html.Attributes as HA
 import Html.Events exposing (onClick, onInput)
@@ -242,6 +243,11 @@ init _ =
     )
 
 
+toggle : Field Model Bool -> Model -> ( Model, Cmd Msg )
+toggle field model =
+    ( Field.modify field not model, Cmd.none )
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
@@ -274,22 +280,22 @@ update msg model =
                     ( model, Cmd.none )
 
         ToggleSheet ->
-            ( { model | showSheet = not model.showSheet }, Cmd.none )
+            toggle #showSheet model
 
         ToggleBestiary ->
-            ( { model | showBestiary = not model.showBestiary }, Cmd.none )
+            toggle #showBestiary model
 
         SetSeed text ->
             ( { model | seedInput = text }, Cmd.none )
 
         ToggleMotion ->
-            ( { model | reduceMotion = not model.reduceMotion }, Cmd.none )
+            toggle #reduceMotion model
 
         ToggleHints ->
-            ( { model | showHints = not model.showHints }, Cmd.none )
+            toggle #showHints model
 
         TogglePixels ->
-            ( { model | pixelArt = not model.pixelArt }, Cmd.none )
+            toggle #pixelArt model
 
         Tick dt ->
             -- Advance the 3D animation clock (torch flicker, water shimmer, idle bob, move slides).
@@ -715,28 +721,39 @@ parseRun line =
 
 view : Model -> Html Msg
 view model =
-    Html.div
-        [ HA.class
-            (if model.reduceMotion then
-                "rg-root rg-reduce-motion"
+    let
+        screenClass =
+            case model.screen of
+                ClassSelect ->
+                    "rg-select"
 
-             else
-                "rg-root"
-            )
-        ]
+                Playing ->
+                    "rg-playing"
+
+        motionClass =
+            if model.reduceMotion then
+                " rg-reduce-motion"
+
+            else
+                ""
+    in
+    Html.div
+        [ HA.class ("rg-root " ++ screenClass ++ motionClass) ]
         [ toolbar model
         , case model.screen of
             ClassSelect ->
                 classSelectView model
 
             Playing ->
-                Html.div []
+                Html.div [ HA.class "rg-play-shell" ]
                     [ Html.div [ HA.class "rg-keyhint" ]
                         [ Html.text "Click any tile to walk/attack · WASD/Arrows/HJKL move · YUBN diag · . wait · Z search · F aim · Q ability · O explore · I items · M bestiary · > stairs" ]
                     , hintBar model
                     , (rendererNamed model.rendererName).view TileClicked (sceneFor model)
-                    , desktopActionBar model
-                    , quickslotBar model
+                    , Html.div [ HA.class "rg-bottom-dock" ]
+                        [ desktopActionBar model
+                        , quickslotBar model
+                        ]
                     , touchControls model
                     , if model.showSheet then
                         sheetView model.game

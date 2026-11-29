@@ -8,6 +8,7 @@ all share one definition of `Game`/`Hero`/`Enemy` without importing each other i
 `Rogue.Game` re-exposes the public types from here, so importers still see `Game.Game` etc. -}
 
 import Dict exposing (Dict)
+import Enum
 import Rogue.Content as Content exposing (EnemyDef, ItemDef, Ruleset)
 import Rogue.Dungeon exposing (Room)
 import Rogue.Grid as Grid exposing (Pos)
@@ -78,25 +79,18 @@ type alias Status =
     }
 
 
+statusKindEnum : Enum.Enum StatusKind
+statusKindEnum =
+    derive Enum.Enum StatusKind
+
+
 statusLabel : Status -> String
 statusLabel status =
     let
         name =
             case status.kind of
-                Poison ->
-                    "Poison"
-
-                Burn ->
-                    "Burn"
-
-                Regen ->
-                    "Regen"
-
                 Lit ->
                     "Light"
-
-                Paralyzed ->
-                    "Paralyzed"
 
                 Hasted ->
                     "Haste"
@@ -104,38 +98,14 @@ statusLabel status =
                 Slowed ->
                     "Slow"
 
-                Invisible ->
-                    "Invisible"
-
-                Levitating ->
-                    "Levitating"
-
-                Bleed ->
-                    "Bleed"
-
-                Weakened ->
-                    "Weakened"
-
-                Vulnerable ->
-                    "Vulnerable"
-
-                Crippled ->
-                    "Crippled"
-
                 Shielded ->
                     "Shield " ++ String.fromInt status.magnitude
-
-                Charmed ->
-                    "Charmed"
-
-                Confused ->
-                    "Confused"
 
                 Blinded ->
                     "Blind"
 
-                Rooted ->
-                    "Rooted"
+                other ->
+                    Enum.toString statusKindEnum other
     in
     name ++ " (" ++ String.fromInt status.turns ++ ")"
 
@@ -395,6 +365,11 @@ type WellKind
     | TransmuteWell
 
 
+wellKindEnum : Enum.Enum WellKind
+wellKindEnum =
+    derive Enum.Enum WellKind
+
+
 type alias Well =
     { pos : Pos
     , kind : WellKind
@@ -409,6 +384,11 @@ type NpcKind
     | Wandmaker
     | Blacksmith
     | Imp
+
+
+npcKindEnum : Enum.Enum NpcKind
+npcKindEnum =
+    derive Enum.Enum NpcKind
 
 
 type alias Npc =
@@ -474,6 +454,11 @@ type PlantKind
     | Earthroot
     | Stormvine
     | Dreamfoil
+
+
+plantKindEnum : Enum.Enum PlantKind
+plantKindEnum =
+    derive Enum.Enum PlantKind
 
 
 {-| A volatile gas occupying a cell: it spreads to neighbours and thins by one each turn. -}

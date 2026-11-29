@@ -4,6 +4,7 @@ module Rogue.Game.Items exposing (..)
 alchemy. Calls into ItemEffects to actually resolve a consumable's effect. -}
 
 import Dict exposing (Dict)
+import Field exposing (Field)
 import Rogue.Content as Content exposing (EnemyDef, ItemDef, ItemEffect(..), Ruleset)
 import Rogue.Fov as Fov
 import Rogue.Grid as Grid exposing (Dir, Pos)
@@ -882,6 +883,19 @@ throwAtEnemy target game =
 
 
 {-| The nearest monster the hero can currently see (within the visible set), if any. -}
+slotField : Content.EquipSlot -> Field Hero (Maybe ItemDef)
+slotField slot =
+    case slot of
+        Content.WeaponSlot ->
+            #weapon
+
+        Content.ArmourSlot ->
+            #armour
+
+        Content.RingSlot ->
+            #ring
+
+
 {-| Wear `def` (at inventory `index`) in `slot`: pull it from the pack and put whatever was in the
 slot back into the pack. -}
 equip : Int -> Content.EquipSlot -> ItemDef -> Game -> Game
@@ -890,16 +904,11 @@ equip index slot def game =
         hero =
             game.hero
 
+        field =
+            slotField slot
+
         previous =
-            case slot of
-                Content.WeaponSlot ->
-                    hero.weapon
-
-                Content.ArmourSlot ->
-                    hero.armour
-
-                Content.RingSlot ->
-                    hero.ring
+            field.get hero
 
         packWithoutNew =
             removeAt index hero.inventory
@@ -920,15 +929,7 @@ equip index slot def game =
             { h | maxHp = max 1 (h.maxHp + maxHpDelta), hp = max 1 (h.hp + maxHpDelta) }
 
         equippedHero =
-            case slot of
-                Content.WeaponSlot ->
-                    withVitality { hero | inventory = pack, weapon = Just def }
-
-                Content.ArmourSlot ->
-                    withVitality { hero | inventory = pack, armour = Just def }
-
-                Content.RingSlot ->
-                    withVitality { hero | inventory = pack, ring = Just def }
+            withVitality (field.set (Just def) { hero | inventory = pack })
 
         cursedNote =
             if isCursed def then

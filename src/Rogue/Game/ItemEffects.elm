@@ -4,6 +4,7 @@ module Rogue.Game.ItemEffects exposing (..)
 identification of used items and the discovery-journal projection. Below Items in the layering. -}
 
 import Dict exposing (Dict)
+import Enum
 import Rogue.Content as Content exposing (EnemyDef, ItemDef, ItemEffect(..), Ruleset)
 import Rogue.Fov as Fov
 import Rogue.Grid as Grid exposing (Dir, Pos)
@@ -407,22 +408,8 @@ applyEffect def game =
 
 {-| Map a seed/plant name to its `PlantKind` (for sowing seeds). -}
 plantFromName : String -> Maybe PlantKind
-plantFromName name =
-    case name of
-        "firebloom" ->
-            Just Firebloom
-
-        "sungrass" ->
-            Just Sungrass
-
-        "sorrowmoss" ->
-            Just Sorrowmoss
-
-        "earthroot" ->
-            Just Earthroot
-
-        _ ->
-            Nothing
+plantFromName =
+    Enum.fromStringLower plantKindEnum
 
 
 {-| Damage every monster the hero can see (a psionic blast / scroll of retribution). -}
