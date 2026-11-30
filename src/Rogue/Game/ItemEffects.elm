@@ -6,7 +6,6 @@ identification of used items and the discovery-journal projection. Below Items i
 import Dict exposing (Dict)
 import Enum
 import Field
-import Prism
 import Rogue.Content as Content exposing (EnemyDef, ItemDef, ItemEffect(..), Ruleset)
 import Rogue.Fov as Fov
 import Rogue.Grid as Grid exposing (Dir, Pos)
@@ -543,8 +542,8 @@ upgradeGear game =
                     addLog "You read the scroll, but have nothing equipped to upgrade." game
 
 
-equipmentPrism : Prism.Prism Content.ItemKind ( Content.EquipSlot, Content.EquipBonus )
-equipmentPrism =
+equipmentVariant : Field.Variant Content.ItemKind ( Content.EquipSlot, Content.EquipBonus )
+equipmentVariant =
     { preview =
         \k ->
             case k of
@@ -557,8 +556,8 @@ equipmentPrism =
     }
 
 
-wandPrism : Prism.Prism Content.ItemKind Content.WandSpec
-wandPrism =
+wandVariant : Field.Variant Content.ItemKind Content.WandSpec
+wandVariant =
     { preview =
         \k ->
             case k of
@@ -573,7 +572,7 @@ wandPrism =
 
 modifyEquipBonus : (Content.EquipBonus -> Content.EquipBonus) -> ItemDef -> ItemDef
 modifyEquipBonus fn =
-    Field.modify #kind (Prism.modify equipmentPrism (Tuple.mapSecond fn))
+    Field.modify #kind (Field.modifyVariant equipmentVariant (Tuple.mapSecond fn))
 
 
 {-| Set the glyph-enchantment on an equipment item (scroll of enchantment / reforging). -}
@@ -591,7 +590,7 @@ enchant =
 {-| Refill a wand in the pack to its maximum charges (others untouched). -}
 fullyCharge : ItemDef -> ItemDef
 fullyCharge =
-    Field.modify #kind (Prism.modify wandPrism (\spec -> { spec | charges = spec.maxCharges }))
+    Field.modify #kind (Field.modifyVariant wandVariant (\spec -> { spec | charges = spec.maxCharges }))
 
 
 {-| Clear the curse on a piece of equipment. -}
