@@ -1050,3 +1050,276 @@ body {
     opacity: 0;
   }
 }
+
+
+/* Viewport-locked responsive game shell (prevents page scrollbar & keyboard scroll) -------------- */
+
+html,
+body {
+  height: 100%;
+}
+
+body:has(.rg-playing) {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+.rg-root.rg-select {
+  min-height: 100dvh;
+  overflow-y: auto;
+}
+
+.rg-root.rg-playing {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rg-playing .rg-toolbar {
+  flex-shrink: 0;
+  gap: 14px;
+}
+
+.rg-playing .rg-title {
+  font-size: 17px;
+}
+
+.rg-playing .rg-chip {
+  font-size: 11.5px;
+  padding: 3px 8px;
+}
+
+.rg-play-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  width: 100%;
+  max-width: 1620px;
+  margin: 0 auto;
+}
+
+.rg-playing .rg-keyhint {
+  margin: 0;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.rg-playing .rg-hint {
+  margin: 0 auto;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.rg-playing .rg-gamewrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(244px, 23vw, 286px);
+  gap: 10px;
+  align-items: stretch;
+  overflow: hidden;
+  width: 100%;
+}
+
+.rg-mapcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.rg-playing .rg-mapwrap {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  background: #05070c;
+  border: 2px solid #243044;
+  border-radius: 10px;
+  box-shadow: 0 12px 38px rgba(0, 0, 0, 0.6);
+}
+
+.rg-playing .rg-mapwrap svg.rg-map-svg,
+.rg-map-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.rg-playing .rg-mapwrap canvas {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain;
+}
+
+.rg-playing .rg-ascii-map {
+  border: none;
+  padding: 6px 10px;
+  font-size: clamp(11px, 2.2vh, 17px);
+  letter-spacing: 2px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.rg-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3550 transparent;
+}
+
+.rg-playing .rg-hud {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  gap: 7px;
+  padding: 10px 12px;
+}
+
+.rg-playing .rg-log {
+  margin-top: 2px;
+  padding-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  min-height: 54px;
+  max-height: 145px;
+  overflow-y: auto;
+}
+
+.rg-minimap-panel {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.rg-minimap-svg {
+  max-width: 100%;
+  max-height: 120px;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.rg-bottom-dock {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rg-playing .rg-actionbar {
+  margin: 0 auto;
+  max-width: 100%;
+  gap: 5px;
+}
+
+.rg-playing .rg-action {
+  padding: 5px 8px;
+  font-size: 11.5px;
+}
+
+.rg-playing .rg-quickbar {
+  margin: 0 auto;
+  max-width: 100%;
+  gap: 5px;
+}
+
+.rg-playing .rg-quick {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.rg-playing .rg-boss-banner {
+  margin: 0 auto;
+  padding: 3px 12px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+/* Short laptop viewports (e.g. 14" screens ~650-820px tall) */
+@media (max-height: 820px) {
+  .rg-playing .rg-keyhint {
+    display: none;
+  }
+  .rg-root.rg-playing {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .rg-play-shell {
+    gap: 5px;
+  }
+  .rg-playing .rg-hud {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .rg-playing .rg-log {
+    max-height: 105px;
+  }
+  .rg-minimap-svg {
+    max-height: 92px;
+  }
+}
+
+/* Narrow screens / portrait tablets / phones */
+@media (max-width: 860px) {
+  .rg-root.rg-playing {
+    padding: 6px;
+  }
+  .rg-playing .rg-gamewrap {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    gap: 6px;
+  }
+  .rg-playing .rg-mapwrap {
+    max-width: none;
+    width: 100%;
+  }
+  .rg-minimap-panel {
+    display: none;
+  }
+  .rg-playing .rg-actionbar {
+    display: none;
+  }
+  .rg-playing .rg-touch {
+    margin: 2px auto 0;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .rg-playing .rg-padgrid {
+    grid-template-columns: repeat(3, 44px);
+    grid-auto-rows: 44px;
+    gap: 4px;
+  }
+  .rg-playing .rg-pad {
+    font-size: 18px;
+  }
+  .rg-playing .rg-act {
+    padding: 6px 6px;
+    font-size: 11px;
+  }
+}

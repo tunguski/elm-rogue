@@ -65,15 +65,20 @@ renderWith onTileClick scene =
             topGlyphs scene
     in
     Html.div [ HA.class "rg-gamewrap" ]
-        [ Html.div [ HA.class "rg-ascii-map" ]
-            (let
-                win =
-                    asciiWindow scene.camera scene.level.width scene.level.height
-             in
-             List.map (\y -> rowView onTileClick scene glyphs win y) (List.range win.y0 win.y1)
-                ++ [ overlayView scene.hud ]
-            )
-        , hudView scene.hud
+        [ Html.div [ HA.class "rg-mapcol" ]
+            [ Html.div [ HA.class "rg-mapwrap" ]
+                [ Html.div [ HA.class "rg-ascii-map" ]
+                    (let
+                        win =
+                            asciiWindow scene.camera scene.level.width scene.level.height
+                     in
+                     List.map (\y -> rowView onTileClick scene glyphs win y) (List.range win.y0 win.y1)
+                        ++ [ overlayView scene.hud ]
+                    )
+                ]
+            ]
+        , Html.div [ HA.class "rg-sidebar" ]
+            [ hudView scene.hud ]
         ]
 
 

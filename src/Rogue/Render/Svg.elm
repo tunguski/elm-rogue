@@ -64,7 +64,7 @@ view onTileClick scene =
             p.x >= win.x0 && p.x <= win.x1 && p.y >= win.y0 && p.y <= win.y1
     in
     Html.div [ HA.class "rg-gamewrap" ]
-        [ Html.div [ HA.style "display" "flex", HA.style "flex-direction" "column", HA.style "gap" "8px", HA.style "max-width" "100%" ]
+        [ Html.div [ HA.class "rg-mapcol" ]
             [ if scene.hud.boss /= "" then
                 Html.div [ HA.class "rg-boss-banner" ] [ Html.text ("⚔  " ++ scene.hud.boss ++ "  ⚔") ]
 
@@ -81,15 +81,9 @@ view onTileClick scene =
                 ]
                 [ svg
                     [ SA.viewBox viewBoxStr
-                    , SA.width (String.fromInt pxW)
-                    , SA.height (String.fromInt pxH)
+                    , SA.preserveAspectRatio "xMidYMid meet"
+                    , SA.class "rg-map-svg"
                     , HA.style "background" "#05070c"
-                    , HA.style "border" "2px solid #243044"
-                    , HA.style "border-radius" "10px"
-                    , HA.style "box-shadow" "0 14px 44px rgba(0,0,0,0.65)"
-                    , HA.style "max-width" "100%"
-                    , HA.style "height" "auto"
-                    , HA.style "display" "block"
                     , HA.style "cursor" "pointer"
                     ]
                     [ g [] (List.filterMap (cellSvg onTileClick scene) cells)
@@ -106,7 +100,7 @@ view onTileClick scene =
                 , overlayView scene.hud
                 ]
             ]
-        , Html.div [ HA.style "display" "flex", HA.style "flex-direction" "column", HA.style "gap" "10px" ]
+        , Html.div [ HA.class "rg-sidebar" ]
             [ hudView scene.hud
             , minimapView onTileClick scene
             ]
@@ -165,16 +159,15 @@ minimapView onTileClick scene =
                 ]
                 []
     in
-    Html.div [ HA.class "rg-panel" ]
+    Html.div [ HA.class "rg-panel rg-minimap-panel" ]
         [ Html.div [ HA.class "rg-minimap-label" ] [ Html.text "Floor Map (click to walk)" ]
         , svg
             [ SA.viewBox ("0 0 " ++ String.fromInt (lvl.width * scale) ++ " " ++ String.fromInt (lvl.height * scale))
-            , SA.width (String.fromInt (lvl.width * scale))
-            , SA.height (String.fromInt (lvl.height * scale))
+            , SA.preserveAspectRatio "xMidYMid meet"
+            , SA.class "rg-minimap-svg"
             , HA.style "background" "#05070b"
             , HA.style "border" "1px solid #1b2433"
             , HA.style "border-radius" "6px"
-            , HA.style "max-width" "100%"
             , HA.style "cursor" "pointer"
             ]
             [ g [] (List.filterMap dot (Set.toList scene.explored))

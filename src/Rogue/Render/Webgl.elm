@@ -83,26 +83,24 @@ view _ scene =
                 |> List.map (\g -> actorEntity pv light t (actorWorld scene slide g) g)
     in
     Html.div [ HA.class "rg-gamewrap" ]
-        [ Html.div [ HA.class "rg-mapwrap" ]
-            [ WebGL.toHtmlWith
-                [ WebGL.depth 1
-                , WebGL.antialias
-                , WebGL.clearColor 0.02 0.03 0.05 1
+        [ Html.div [ HA.class "rg-mapcol" ]
+            [ Html.div [ HA.class "rg-mapwrap" ]
+                [ WebGL.toHtmlWith
+                    [ WebGL.depth 1
+                    , WebGL.antialias
+                    , WebGL.clearColor 0.02 0.03 0.05 1
+                    ]
+                    [ HA.width canvasW
+                    , HA.height canvasH
+                    , HA.style "display" "block"
+                    , HA.style "background" "#05070b"
+                    ]
+                    (terrain :: actors)
+                , overlayView scene.hud
                 ]
-                [ HA.width canvasW
-                , HA.height canvasH
-                , HA.style "width" "100%"
-                , HA.style "height" "auto"
-                , HA.style "max-width" (String.fromInt canvasW ++ "px")
-                , HA.style "display" "block"
-                , HA.style "border" "1px solid #1b2433"
-                , HA.style "border-radius" "8px"
-                , HA.style "background" "#05070b"
-                ]
-                (terrain :: actors)
-            , overlayView scene.hud
             ]
-        , hudView scene.hud
+        , Html.div [ HA.class "rg-sidebar" ]
+            [ hudView scene.hud ]
         ]
 
 
